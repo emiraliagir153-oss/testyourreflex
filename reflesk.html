@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Çoklu Refleks Testi</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    overflow: hidden;
+    background-color: #111;
+    color: white;
+  }
+
+  canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -1;
+  }
+
+  #game {
+    position: relative;
+    z-index: 1;
+    margin-top: 50px;
+  }
+
+  #box {
+    width: 200px;
+    height: 200px;
+    background-color: red;
+    margin: 50px auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+    font-size: 20px;
+    cursor: pointer;
+    border-radius: 15px;
+    transition: background-color 0.3s;
+  }
+
+  #stats {
+    font-size: 18px;
+    margin-top: 20px;
+  }
+
+  button {
+    padding: 10px 20px;
+    font-size: 16px;
+    cursor: pointer;
+    margin-top: 20px;
+    border-radius: 10px;
+    border: none;
+    background-color: #4CAF50;
+    color: white;
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<div id="game">
+  <h1>Çoklu Refleks Testi</h1>
+  <p>Oyuncu 1: Tıkla [Boşluk]</p>
+  <p>Oyuncu 2: Tıkla [Enter]</p>
+  
+  <div id="box">Başla</div>
+  <p id="message"></p>
+  <div id="stats"></div>
+  <button id="restartBtn" style="display:none;">Tekrar Oyna</button>
+</div>
+
+<script>
+  // --- Arka plan efekti ---
+  const canvas = document.getElementById("bg");
+  const ctx = canvas.getContext("2d");
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const particles = [];
+  for(let i=0;i<150;i++){
+    particles.push({
+      x: Math.random()*canvas.width,
+      y: Math.random()*canvas.height,
+      r: Math.random()*3+1,
+      dx: (Math.random()-0.5)*2,
+      dy: (Math.random()-0.5)*2,
+      color: `hsl(${Math.random()*360},70%,60%)`
+    });
+  }
+
+  function animateParticles(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    particles.forEach(p=>{
+      p.x += p.dx;
+      p.y += p.dy;
+      if(p.x<0||p.x>canvas.width) p.dx*=-1;
+      if(p.y<0||p.y>canvas.height) p.dy*=-1;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=p.color;
+      ctx.fill();
+    });
+    requestAnimationFrame(animateParticles);
+  }
+  animateParticles();
+
+  // --- Oyun ---
+  const box = document.getElementById("box");
+  const message = document.getElementById("message");
+  const stats = document.getElementById("stats");
+  const restartBtn = document.getElementById("restartBtn");
+
+  let waiting = false;
+  let startTime;
+  let round = 0;
+  const maxRounds = 5;
+  let playerScores = {1:[], 2:[]};
+  let currentPlayer = 1;
+
+  function startRound() {
+    message.textContent = `Oyuncu ${currentPlayer} bekle, renk değişiyor...`;
+    box.textContent = "";
+    box.style.backgroundColor = "red";
+    waiting = true;
+
+    const randomTime = Math.random()*3000+2000;
+    setTimeout(()=>{
+      box.style.backgroundColor="green";
+      box.textContent="Tıkla!";
+      startTime = new Date().getTime();
+    }, randomTime);
+  }
+
+  function registerClick(player){
+    if(box.style.backgroundColor==="green"){
+      const reactionTime = new Date().getTime() - startTime;
+      playerScores[player].push(reactionTime);
+      message.textContent=`Oyuncu ${player} tepki süresi: ${reactionTime} ms`;
+      box.style.backgroundColor="red";
+      box.textContent="Hazır";
+      waiting=false;
+
+      if(round<maxRounds){
+        round++;
+        currentPlayer = currentPlayer===1?2:1;
+        setTimeout(startRound,1000);
+      }else{
+        showResults();
+      }
+    }
+  }
+
+  function showResults(){
+    const avg1 = Math.round(playerScores[1].reduce((a,b)=>a+b,0)/playerScores[1].length);
+    const avg2 = Math.round(playerScores[2].reduce((a,b)=>a+b,0)/playerScores[2].length);
+    const best1 = Math.min(...playerScores[1]);
+    const best2 = Math.min(...playerScores[2]);
+    let winner;
+    if(avg1<avg2) winner="Oyuncu 1 kazandı!";
+    else if(avg2<avg1) winner="Oyuncu 2 kazandı!";
+    else winner="Berabere!";
+
+    stats.innerHTML = `<p>Oyuncu 1 - Ortalama: ${avg1} ms, En iyi: ${best1} ms</p>
+                       <p>Oyuncu 2 - Ortalama: ${avg2} ms, En iyi: ${best2} ms</p>
+                       <p><strong>${winner}</strong></p>`;
+    restartBtn.style.display="inline-block";
+  }
+
+  restartBtn.addEventListener("click",()=>{
+    playerScores={1:[],2:[]};
+    round=0;
+    currentPlayer=1;
+    stats.innerHTML="";
+    message.textContent="";
+    box.textContent="Başla";
+    restartBtn.style.display="none";
+  });
+
+  // Tuşlarla çoklu oyuncu
+  document.addEventListener("keydown", e=>{
+    if(e.code==="Space") registerClick(1);
+    if(e.code==="Enter") registerClick(2);
+  });
+
+  box.addEventListener("click", ()=>{
+    if(!waiting) startRound();
+  });
+</script>
+</body>
+</html>
